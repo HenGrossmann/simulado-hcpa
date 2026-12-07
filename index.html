@@ -202,6 +202,10 @@ details.texto p { margin-top: 10px; white-space: pre-line; font-size: 0.95rem; c
 .nb.perigo { background: var(--bad); color: var(--card); border-color: var(--bad); }
 .nb:disabled { opacity: 0.45; cursor: default; }
 .sair { background: none; border: 0; color: var(--pen); cursor: pointer; padding: 6px 0; font-weight: 700; min-height: 44px; }
+.consulta-lista { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.consulta-lista[hidden] { display: none; }
+.consulta-lista p { flex-basis: 100%; margin: 0; }
+.consulta-lista .mini { flex: 0 1 auto; padding: 0 14px; }
 
 /* Resultado */
 .placar { display: flex; flex-direction: column; gap: 6px; }
@@ -505,6 +509,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
     store.res[id] = r; salvar();
   }
 
+  let VOLTA = null;  // questão aberta enquanto o resumo é consultado: { S, y }
   let S = null;       // sessão em andamento
   let confirmar = null; // { msg, sim, rotuloSim }
 
@@ -1512,7 +1517,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
         <ol>${(ex.passos || []).map(t => `<li hidden>${esc(t)}</li>`).join('')}</ol>
         <p class="resp" hidden>Resposta: ${esc(ex.resposta)}</p>
         <button class="mini" data-act="guia-passo">Abrir o 1º passo</button></div></div>` : ''}
-      ${n ? `<div class="guia-passo"><span class="guia-num">3</span><div class="guia-corpo"><h4>Pratique</h4>
+      ${n && !VOLTA ? `<div class="guia-passo"><span class="guia-num">3</span><div class="guia-corpo"><h4>Pratique</h4>
         <button class="btn" data-act="guia-praticar" data-r="${esc(r.id)}"><span>Fazer ${n} questões deste assunto<small>${nr ? 'Do treino e das provas reais da FAURGS, ' : ''}primeiro as que você ainda não fez ou errou</small></span><span class="seta">→</span></button></div></div>` : ''}
     </section><h3 class="consultar">Resumo para consultar</h3>`;
   }
@@ -1607,7 +1612,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
     const total = rids.reduce((s, id) => s + (RESID[id].pontos || []).length, 0);
     const numDe = k => Number(k.split(':')[1]) + 1;
     const y = window.scrollY;
-    const btnQuestoes = ids.length ? `<button class="mini prim" data-act="resumo-questoes">Fazer ${ids.length} questões</button>` : '';
+    const btnQuestoes = ids.length && !VOLTA ? `<button class="mini prim" data-act="resumo-questoes">Fazer ${ids.length} questões</button>` : '';
     let topo = '', fim = '';
     if (testar) {
       topo = `<p class="nota">${R.so ? (ks.length === 1 ? 'Só o item que você não lembrou da última vez. ' : `Só os ${ks.length} itens que você não lembrou da última vez. `) : ''}Tente lembrar a palavra escondida antes de tocar. Depois diga se lembrou.</p>`;
@@ -1629,7 +1634,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
         ${ks.length ? `<div class="botoes"><button class="mini prim" data-act="modo" data-v="testar">Me testar</button></div>` : ''}</section>`;
     }
     view.innerHTML = `
-      <div class="barra-sup"><button class="sair" data-act="${R.missao ? 'plano' : 'inicio'}">← ${R.missao ? 'Plano' : 'Início'}</button>
+      <div class="barra-sup">${VOLTA ? `<button class="sair" data-act="voltar-questao">← Voltar para a questão ${VOLTA.S.i + 1}</button>` : `<button class="sair" data-act="${R.missao ? 'plano' : 'inicio'}">← ${R.missao ? 'Plano' : 'Início'}</button>`}
         <span class="pos">${testar ? `${respondidas.length} de ${ks.length} testados` : m ? 'Tarefa ' + (PLANO.indexOf(m) + 1) + ' de ' + PLANO.length : total + ' itens'}</span></div>
       <div class="ferramentas">
         <div class="modos" role="group" aria-label="Modo do resumo">
@@ -1644,7 +1649,8 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
       ${testar ? '' : rids.map(id => extrasDo(RESID[id])).join('')}
       <p class="nota">Resumo escrito com ajuda de IA a partir das leis e documentos do edital, com o artigo de cada item para conferir. Na dúvida, vale o texto oficial.</p>`;
     nav.hidden = false;
-    navIn.innerHTML = `<button class="nb" data-act="${R.missao ? 'plano' : 'inicio'}">${R.missao ? 'Plano' : 'Início'}</button>
+    navIn.innerHTML = VOLTA ? `<button class="nb prim" data-act="voltar-questao">Voltar para a questão ${VOLTA.S.i + 1}</button>`
+      : `<button class="nb" data-act="${R.missao ? 'plano' : 'inicio'}">${R.missao ? 'Plano' : 'Início'}</button>
       ${ids.length ? `<button class="nb prim" data-act="resumo-questoes">Fazer ${ids.length} questões</button>` : ''}`;
     const fimEl = view.querySelector('.fim-leitura');
     if (fimEl && 'IntersectionObserver' in window) {
@@ -1819,8 +1825,25 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
   let VISTA = 'inicio';
   function rolarTopo() { window.scrollTo(0, 0); }
   function armar() { if (!history.state || !history.state.hcpa) history.pushState({ hcpa: 1 }, ''); }
+  function resumoDaQuestao(q) {
+    const base = q.parecidaDe ? BYID[q.parecidaDe] || q : q;
+    return base.sub || RES_DO_TEMA[base.tema] || null;
+  }
+  function resumosDaMateria(materia) { return RES.filter(r => materiaDoResumo(r) === materia); }
+  function consultarResumo(rid) {
+    VOLTA = { S, y: window.scrollY };
+    R = null; resumo([rid]); rolarTopo();
+  }
+  function voltarQuestao() {
+    const v = VOLTA; VOLTA = null; R = null; S = v.S;
+    questao();
+    const rolarDeVolta = () => window.scrollTo(0, v.y);
+    requestAnimationFrame(rolarDeVolta);
+    view.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', rolarDeVolta, { once: true }); });
+  }
   function voltar() {
     if (typeof pararFala === 'function') pararFala();
+    if (VISTA === 'resumo' && VOLTA) { voltarQuestao(); return; }
     if (VISTA === 'questao' && S) {
       if (S.i > 0 && !confirmar) { S.i--; questao(); rolarTopo(); return; }
       if (S.missao) { plano(); return; }
@@ -1955,7 +1978,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
 
   // ---------- Início ----------
   function inicio() {
-    VISTA = 'inicio';
+    VISTA = 'inicio'; VOLTA = null;
     S = null; F = null; R = null; confirmar = null;
     const resp = Object.keys(store.res).filter(id => BYID[id] && !BYID[id].gemeaDe);
     const erros = paraRefazer();
@@ -2190,8 +2213,10 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
     view.innerHTML = `
       <div class="barra-sup">
         <button class="sair" data-act="sair">← Sair</button>
+        ${S.modo !== 'simulado' ? (resumoDaQuestao(q) ? `<button class="sair" data-act="consultar-resumo" data-r="${esc(resumoDaQuestao(q))}">Consultar resumo</button>` : `<button class="sair" data-act="escolher-resumo" aria-expanded="false">Consultar resumo</button>`) : ''}
         <span class="pos">${S.i + 1} / ${S.ids.length}</span>
       </div>
+      ${S.modo !== 'simulado' && !resumoDaQuestao(q) ? `<div class="consulta-lista" hidden><p class="nota">Qual resumo de ${esc(q.materia)}?</p>${resumosDaMateria(q.materia).map(r => `<button class="mini" data-act="consultar-resumo" data-r="${esc(r.id)}">${esc(r.titulo || r.tema)}</button>`).join('')}</div>` : ''}
       <div class="progresso" aria-hidden="true"><i style="width:${pct}%"></i></div>
       ${simuladoAberto ? `<p class="aviso">Modo prova: sem dicas, como no dia. As explicações aparecem quando você entregar. Para treinar com dica, saia e escolha a matéria na tela inicial. Este simulado fica guardado.</p>` : ''}
       <article class="questao">
@@ -2457,6 +2482,9 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
         else { el.hidden = true; box.querySelector('.escada-fim').hidden = false; }
         break;
       }
+      case 'consultar-resumo': consultarResumo(el.dataset.r); break;
+      case 'escolher-resumo': { const lista = document.querySelector('.consulta-lista'); lista.hidden = !lista.hidden; el.setAttribute('aria-expanded', String(!lista.hidden)); break; }
+      case 'voltar-questao': voltarQuestao(); break;
       case 'parecida-agora': {
         const atual = BYID[S.ids[S.i]], nova = gerarParecida(atual.parecida);
         if (nova) { nova.parecidaDe = atual.id; const [nid] = entraNaSessao([nova]); S.ids.splice(S.i + 1, 0, nid); S.i++; questao(); rolar(); }
