@@ -382,6 +382,29 @@ details.texto p { margin-top: 10px; white-space: pre-line; font-size: 0.95rem; c
 .grade .c-fixa, .grade-leg .c-fixa { background: var(--post); }
 .grade-leg { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; font-size: 0.82rem; }
 .grade-leg span { padding: 2px 8px; border-radius: 6px; }
+.pviva { margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.pviva h3 { margin: 0; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.pv-chips button { font: inherit; font-size: 0.88rem; font-weight: 700; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+.pv-chips button[aria-pressed="true"] { background: var(--pen-fill); border-color: var(--pen-fill); color: var(--sobre-fill); }
+.pv-barra { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.pv-nome { font-weight: 800; color: var(--muted); }
+.pv-fx { padding-left: 8px; border-left: 1px solid var(--line); color: var(--muted); font-style: italic; }
+.pv-barra code { min-width: 0; font-family: var(--f-mono); font-size: 1rem; font-weight: 800; overflow-wrap: anywhere; }
+.grade .pv-n { display: block; color: var(--pen); font-size: 0.72rem; }
+.pviva .c-faixa { background: var(--pen-soft); }
+.pviva .c-anda { outline: 2px solid var(--bad); outline-offset: -2px; }
+.pviva .c-fixa { outline: 2px solid var(--post-borda); outline-offset: -2px; }
+.grade .c-passa::after { content: " ✓"; color: var(--ok); }
+.grade .c-erro { color: var(--bad); }
+.pv-explica p { margin: 8px 0 0; }
+.pv-copia { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pv-copia .mini { flex: 0 1 auto; padding: 0 16px; }
+@media (max-width: 480px) { .pviva { padding: 12px 10px; } .pviva .grade td { padding: 4px; } .pviva .grade th { padding: 4px 6px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pviva .grade td[class*="c-"] { animation: pv-acende 0.35s ease-out; }
+  @keyframes pv-acende { from { background: transparent; } }
+}
 .fb-acoes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .fb-acoes .link-btn { min-height: 44px; }
 .video-proprio .baixar { align-self: flex-start; margin-top: 8px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
@@ -1521,6 +1544,71 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
         <button class="btn" data-act="guia-praticar" data-r="${esc(r.id)}"><span>Fazer ${n} questões deste assunto<small>${nr ? 'Do treino e das provas reais da FAURGS, ' : ''}primeiro as que você ainda não fez ou errou</small></span><span class="seta">→</span></button></div></div>` : ''}
     </section><h3 class="consultar">Resumo para consultar</h3>`;
   }
+  // Planilha que se ilumina: no resumo de planilhas, cada fórmula acende as células que usa e mostra o resultado.
+  // Na cópia para baixo, a referência sem $ anda junto e a com $ fica presa no total.
+  const PV_DADOS = { A1: 'Setor', B1: 'Pacientes', C1: 'Médicos', D1: '% do total', A2: 'Emergência', B2: 40, C2: 5, A3: 'Ambulatório', B3: 25, C3: 3, A4: 'Internação', B4: 15, C4: 4, A5: 'UTI', B5: 8, C5: 2, A6: 'Total', B6: 88 };
+  const PV_FORMULAS = [
+    { rot: 'SOMA com :', f: '=SOMA(B2:B5)', cor: { B2: 'origem', B3: 'origem', B4: 'origem', B5: 'origem' }, res: 88,
+      ler: 'Soma de B2 até B5: 40 + 25 + 15 + 8 = 88.', lembrar: 'Dois-pontos se lê “até”: pega todas as células do caminho.' },
+    { rot: 'SOMA com ;', f: '=SOMA(B2;B5)', cor: { B2: 'origem', B5: 'origem' }, res: 48,
+      ler: 'Soma só B2 e B5: 40 + 8 = 48. B3 e B4 ficam de fora.', lembrar: 'Ponto e vírgula se lê “e”: só as células citadas. Caiu em 2022, com MÉDIA.' },
+    { rot: 'MÉDIA', f: '=MÉDIA(B2:B5)', cor: { B2: 'origem', B3: 'origem', B4: 'origem', B5: 'origem' }, res: 22,
+      ler: 'Soma as 4 células e divide por 4: 88 ÷ 4 = 22.', lembrar: 'É a conta da média do boletim: soma tudo e divide pela quantidade.' },
+    { rot: 'CONT.SE', f: '=CONT.SE(B2:B5;">20")', cor: { B2: 'origem c-passa', B3: 'origem c-passa', B4: 'origem', B5: 'origem' }, res: 2,
+      ler: 'Olha célula por célula e conta as que passam no teste “maior que 20”. 40 e 25 passam; 15 e 8 não. São 2.', lembrar: 'CONT.SE conta quantas passam. Não soma os valores.' },
+    { rot: 'SOMASE', f: '=SOMASE(B2:B5;">20")', cor: { B2: 'origem c-passa', B3: 'origem c-passa', B4: 'origem', B5: 'origem' }, res: 65,
+      ler: 'O mesmo teste, mas soma os valores das que passam: 40 + 25 = 65.', lembrar: 'SOMASE soma as que passam. CONT.SE só conta.' },
+    { rot: 'SE', f: '=SE(B2>30;"Lotado";"Normal")', cor: { B2: 'origem' }, res: 'Lotado',
+      ler: 'Pergunta: B2 é maior que 30? B2 tem 40, então sim. Quando é sim, aparece o primeiro texto: Lotado.', lembrar: 'SE(pergunta; o que mostra se for sim; o que mostra se for não).' },
+    { rot: 'PROCV', f: '=PROCV("Internação";A2:C5;3;FALSO)', cor: { A2: 'faixa', A3: 'faixa', A4: 'origem', A5: 'faixa', B4: 'faixa', C4: 'destino' }, cols: { A: 1, B: 2, C: 3 }, res: 4,
+      ler: 'Procura “Internação” descendo pela 1ª coluna da tabela, a A. Acha na linha 4. Depois anda até a 3ª coluna da tabela, a C. Na linha 4, a C tem 4.', lembrar: 'PROCV procura na vertical: desce pela 1ª coluna até achar e anda para a direita o número de colunas pedido. FALSO quer dizer “só o nome exato”.' },
+    { rot: 'Copiar com $', copia: true, dolar: true },
+    { rot: 'Copiar sem $', copia: true, dolar: false },
+  ];
+  let PV = { i: 0, k: 0 };
+  function pvCopia(m) {
+    const cel = { D1: PV_DADOS.D1 }, cor = {}, k = PV.k, r = 2 + k;
+    for (let j = 0; j <= k; j++) {
+      const lin = 2 + j, tot = m.dolar ? 6 : 6 + j, div = PV_DADOS['B' + tot];
+      cel['D' + lin] = div ? Math.round(PV_DADOS['B' + lin] / div * 100) + '%' : '#DIV/0!';
+    }
+    const tot = m.dolar ? 6 : 6 + k, erro = !PV_DADOS['B' + tot];
+    cor['B' + r] = 'anda'; cor['B' + tot] = 'fixa'; cor['D' + r] = erro ? 'destino c-erro' : 'destino';
+    const f = `=B${r}/B${m.dolar ? '$' : ''}${tot}`;
+    const ler = k === 0
+      ? `Em D2, ${f} divide os pacientes da Emergência pelo total: 40 ÷ 88 = 45%. Toque em “Copiar para baixo”.`
+      : m.dolar
+        ? `A fórmula foi copiada para D${r} e virou ${f}. B2 não tem $: desceu junto e virou B${r}. B$6 tem $ antes do 6: a linha ficou presa no total.`
+        : `A fórmula foi copiada para D${r} e virou ${f}. Sem $, o total também desceu e caiu em B${tot}, que está vazia. Dividir por célula vazia dá #DIV/0!.`;
+    const lembrar = m.dolar ? 'O $ é um cadeado: trava o que vem logo depois dele. Em B$6, a linha 6 fica trancada.' : 'Por isso o total leva $: =B2/B$6. Caiu em 2021 e 2022.';
+    return { nome: 'D' + r, f, cel, cor, ler, lembrar, linhas: Math.max(8, tot) };
+  }
+  function pvivaHTML() {
+    const m = PV_FORMULAS[PV.i];
+    const v = m.copia ? pvCopia(m) : { nome: 'B8', f: m.f, cel: { B8: m.res }, cor: { ...m.cor, B8: 'destino' }, ler: m.ler, lembrar: m.lembrar, linhas: 8 };
+    const cols = ['A', 'B', 'C', 'D'], linhas = Array.from({ length: v.linhas }, (_, n) => n + 1);
+    const valor = c => (c in v.cel ? v.cel[c] : PV_DADOS[c] ?? '');
+    const grade = `<div class="grade-wrap"><table class="grade"><thead><tr><th></th>${cols.map(c => `<th>${c}${m.cols && m.cols[c] ? `<span class="pv-n">${m.cols[c]}ª da tabela</span>` : ''}</th>`).join('')}</tr></thead>
+      <tbody>${linhas.map(l => `<tr><th>${l}</th>${cols.map(c => { const k = c + l, cor = v.cor[k]; return `<td${cor ? ` class="${cor.split(' ').map((x, n) => (n ? x : 'c-' + x)).join(' ')}"` : ''}>${esc(String(valor(k)))}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const leg = m.copia ? [['anda', 'anda na cópia'], ['fixa', m.dolar ? 'presa pelo $' : 'o total, sem $'], ['destino', 'resultado']]
+      : m.cols ? [['origem', 'achou aqui'], ['destino', 'o que ele devolve'], ['faixa', 'caminho']] : [['origem', 'células que a fórmula usa'], ['destino', 'resultado']];
+    const ultima = m.copia && PV.k >= 3;
+    return `<section class="pviva" aria-labelledby="pv-tit"><h3 id="pv-tit">Veja a fórmula na planilha</h3>
+      <p class="nota">Toque numa fórmula. As células que ela usa acendem e o resultado aparece.</p>
+      <div class="pv-chips" role="group" aria-label="Fórmulas">${PV_FORMULAS.map((x, n) => `<button data-act="pv" data-i="${n}" aria-pressed="${n === PV.i}">${esc(x.rot)}</button>`).join('')}</div>
+      <div class="pv-barra"><span class="pv-nome">${v.nome}</span><span class="pv-fx">fx</span><code>${esc(v.f)}</code></div>
+      ${grade}<p class="grade-leg">${leg.map(([c, t]) => `<span class="c-${c}">${esc(t)}</span>`).join('')}</p>
+      <div class="pv-explica" aria-live="polite"><p><b>Como ler:</b> ${esc(v.ler)}</p><p><b>Para lembrar:</b> ${esc(v.lembrar)}</p></div>
+      ${m.copia ? `<div class="pv-copia"><button class="mini" data-act="pv-copiar"${ultima ? ' disabled' : ''}>Copiar para baixo ↓</button>${PV.k ? '<button class="mini" data-act="pv-recomecar">Voltar para D2</button>' : ''}</div>` : ''}
+    </section>`;
+  }
+  function pvAtualizar(foco) {
+    const sec = view.querySelector('.pviva');
+    if (!sec) return;
+    sec.outerHTML = pvivaHTML();
+    const alvo = view.querySelector(`.pviva ${foco}`) || view.querySelector(`.pviva [data-act="pv"][data-i="${PV.i}"]`);
+    if (alvo) alvo.focus({ preventScroll: true });
+  }
   function exemplosDo(r) { return r.exemplos || (r.exemplo ? [r.exemplo] : []); }
   function blocoResumo(r, revisar) {
     const lei = leiDoResumo(r), pegs = pegadinhasDo(r), testar = R.modo === 'testar';
@@ -1562,6 +1650,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
         ${r.porque ? `<p class="porque">${esc(r.porque)}</p>` : ''}
       </header>
       ${temGuia(r) ? guiaHTML(r) : ''}
+      ${r.id === 'info-planilhas' && !testar ? pvivaHTML() : ''}
       ${soltas.length && !testar ? `<section class="armadilhas"><h3>Armadilhas da banca</h3><ul>${soltas.map(g => `<li>${esc(g.t)}</li>`).join('')}</ul></section>` : ''}
       ${lista}
     </section>`;
@@ -2430,7 +2519,7 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
     const act = el.dataset.act;
     const rolar = () => window.scrollTo(0, 0);
     if (act !== 'ouvir') pararFala();
-    if (!['ouvir', 'revelar', 'lembrei', 'modo', 'desfazer', 'ir', 'testar-erros', 'continuar-teste'].includes(act)) guardarPosicao();
+    if (!['ouvir', 'revelar', 'lembrei', 'modo', 'desfazer', 'ir', 'testar-erros', 'continuar-teste', 'pv', 'pv-copiar', 'pv-recomecar'].includes(act)) guardarPosicao();
     switch (act) {
       case 'simulado': abrirSimulado(); rolar(); break;
       case 'retomar-simulado': abrirSimulado(); rolar(); break;
@@ -2498,6 +2587,9 @@ details.material.pesos > div { display: flex; flex-direction: column; gap: 10px;
         else el.textContent = `Abrir o ${box.querySelectorAll('li:not([hidden])').length + 1}º passo`;
         break;
       }
+      case 'pv': PV = { i: Number(el.dataset.i), k: 0 }; pvAtualizar(); break;
+      case 'pv-copiar': PV.k = Math.min(PV.k + 1, 3); pvAtualizar(PV.k < 3 ? '[data-act="pv-copiar"]' : '[data-act="pv-recomecar"]'); break;
+      case 'pv-recomecar': PV.k = 0; pvAtualizar('[data-act="pv-copiar"]'); break;
       case 'guia-praticar': { const ids = cincoDoResumo(el.dataset.r); if (ids.length) { iniciar('pratica', RESID[el.dataset.r].titulo + ' · 5 questões', ids); rolar(); } break; }
       case 'reais-resumo': { const ids = reaisDoResumo(el.dataset.r); if (ids.length) { iniciar('pratica', RESID[el.dataset.r].titulo + ' · reais da banca', ids); rolar(); } break; }
       case 'treino-formulas':iniciar('pratica', 'Treino de fórmulas', entraNaSessao(treinoFormulas(10))); rolar(); break;
